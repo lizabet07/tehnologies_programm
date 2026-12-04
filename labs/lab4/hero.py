@@ -5,6 +5,10 @@ from .items import Armor, Item, Weapon
 from .kits import HeroClass, StarterKitFactory
 
 
+class InsufficientGoldError(ValueError):
+    pass
+
+
 MAX_NAME_LENGTH = 20
 STARTING_GOLD = 50
 HEALTH_PER_LEVEL = 15
@@ -26,12 +30,13 @@ class Hero(Combatant):
         self._armor: Armor = builder.armor
         self._inventory: list[Item] = list(builder.inventory)
         self.achievements: list[str] = list(builder.achievements)
-        self._health = self.max_health
+        self._health = self.max_health if builder.health is None else builder.health
 
     # внутренний класс билдер - чтобы удобно и безопасно создавать героев
     class Builder:
 
         def __init__(self) -> None:
+            self.health: int | None = None
             self.name: str | None = None
             self.hero_class: HeroClass | None = None
             self.weapon: Weapon | None = None
@@ -63,6 +68,10 @@ class Hero(Combatant):
         def set_starter_kit(self, starter_kit: StarterKitFactory) -> Hero.Builder:
             self.weapon = starter_kit.create_weapon()
             self.armor = starter_kit.create_armor()
+            return self
+
+        def set_health(self, health: int | None) -> Hero.Builder:
+            self.health = health
             return self
 
         def set_level(self, level: int) -> Hero.Builder:
@@ -106,7 +115,11 @@ class Hero(Combatant):
 
     def roll_damage(self) -> Hit:
         hit = self._weapon.roll_damage()
-        return Hit(hit.damage + (self._level - 1) * DAMAGE_PER_LEVEL, hit.critical)
+        return Hit(hit.damage + self.level_damage_bonus, hit.critical)
+
+    @property
+    def level_damage_bonus(self) -> int:
+        return (self._level - 1) * DAMAGE_PER_LEVEL
 
     def receive_hit(self, damage: int) -> int:
         reduced_damage = round(damage * (1 - self._armor.defense))
@@ -140,7 +153,7 @@ class Hero(Combatant):
 
     def spend_gold(self, amount: int) -> None:
         if amount > self._gold:
-            raise ValueError(f"Не хватает золота: нужно {amount}, есть {self._gold}")
+            raise InsufficientGoldError(f"Не хватает золота: нужно {amount}, есть {self._gold}")
 
         self._gold -= amount
 

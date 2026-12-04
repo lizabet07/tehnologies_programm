@@ -89,10 +89,13 @@ class Cautious(Strategy):
 
 
 class StrategyFighter(FighterWrapper):
+    evasion = 0.1
+    barrier = 1
+
     def __init__(self, inner, strategy):
         super().__init__(inner)
         self.strategy = strategy
-        self.defense = Dodge(0.1, Shield(1))
+        self.defense = Dodge(self.evasion, Shield(self.barrier))
 
     def roll_damage(self):
         hit = self.inner.roll_damage()
@@ -196,27 +199,32 @@ class JsonSave:
     def __init__(self, path, catalog):
         self.path, self.catalog = Path(path), catalog
 
-    def save(self, hero):
+    def encode(self, hero):
         data = {"name": hero.name, "class": hero.hero_class.code, "level": hero.level,
                 "experience": hero.experience, "gold": hero.gold,
                 "weapon": item_data(hero.weapon), "armor": item_data(hero.armor),
                 "inventory": [item_data(item) for item in hero.inventory],
                 "achievements": hero.achievements}
-        self.path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
+        return data
+
+    def save(self, hero):
+        self.path.write_text(json.dumps(self.encode(hero), ensure_ascii=False, indent=2), encoding="utf8")
 
     def load(self):
-        data = json.loads(self.path.read_text(encoding="utf8"))
+        return self.decode(json.loads(self.path.read_text(encoding="utf8")))
+
+    def decode(self, data):
         def item(value):
             result = self.catalog.create(value["code"])
             enchantments = {e.code: e for e in FOR_ARMOR + FOR_WEAPONS}
             for code in value["enchantments"]: result.enchant(enchantments[code])
             return result
-        hero_class = next(c for c in HeroClass if c.code == data["class"])
+        hero_class = HeroClass.by_code(data["class"])
         return (Hero.Builder().set_name(data["name"]).set_hero_class(hero_class)
                 .set_level(data["level"]).set_gold(data["gold"]).set_experience(data["experience"])
                 .set_weapon(item(data["weapon"])).set_armor(item(data["armor"]))
                 .set_inventory([item(i) for i in data["inventory"]])
-                .set_achievements(data["achievements"]).build())
+                .set_achievements(data["achievements"]).set_health(data.get("health")).build())
 
 
 # Заместитель кэширует снимок, возвращая независимую копию.
