@@ -1,13 +1,24 @@
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Protocol
 
-from .patterns import JsonSave
+from .hero import Hero
+
+from .patterns import HeroSnapshot
+
+
+class HeroStore(Protocol):
+    def find(self, name: str) -> Hero | None: ...
+
+    def all(self) -> list[Hero]: ...
+
+    def save(self, hero: Hero) -> None: ...
 
 
 class HeroRepository:
     def __init__(self, path, catalog):
-        self.codec = JsonSave(path, catalog)
+        self.codec = HeroSnapshot(catalog)
         self.path = Path(path)
         try:
             self._heroes = json.loads(self.path.read_text(encoding="utf-8"))

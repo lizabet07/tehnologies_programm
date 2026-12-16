@@ -195,9 +195,9 @@ def item_data(item):
     return {"code": item.code, "enchantments": [e.code for e in item.enchantments]}
 
 
-class JsonSave:
-    def __init__(self, path, catalog):
-        self.path, self.catalog = Path(path), catalog
+class HeroSnapshot:
+    def __init__(self, catalog):
+        self.catalog = catalog
 
     def encode(self, hero):
         data = {"name": hero.name, "class": hero.hero_class.code, "level": hero.level,
@@ -206,12 +206,6 @@ class JsonSave:
                 "inventory": [item_data(item) for item in hero.inventory],
                 "achievements": hero.achievements}
         return data
-
-    def save(self, hero):
-        self.path.write_text(json.dumps(self.encode(hero), ensure_ascii=False, indent=2), encoding="utf8")
-
-    def load(self):
-        return self.decode(json.loads(self.path.read_text(encoding="utf8")))
 
     def decode(self, data):
         def item(value):
@@ -228,6 +222,19 @@ class JsonSave:
 
 
 # Заместитель кэширует снимок, возвращая независимую копию.
+
+
+class JsonSave(HeroSnapshot):
+    def __init__(self, path, catalog):
+        super().__init__(catalog)
+        self.path = Path(path)
+
+    def save(self, hero):
+        self.path.write_text(json.dumps(self.encode(hero), ensure_ascii=False, indent=2), encoding="utf8")
+
+    def load(self):
+        return self.decode(json.loads(self.path.read_text(encoding="utf8")))
+
 class CachedSave:
     def __init__(self, storage):
         self.storage, self._cache = storage, None

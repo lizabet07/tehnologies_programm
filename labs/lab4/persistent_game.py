@@ -1,9 +1,11 @@
+from collections.abc import Callable
+
 from collections import defaultdict
 
 from .dice import UnknownCodeError
 from .hero import Hero
-from .hero_repository import HeroRepository
-from .items import CHAINMAIL, ELVEN_BOW, EMBER_STAFF, IRON_SWORD, PLATE_ARMOR, create_default_catalog
+from .hero_repository import HeroRepository, HeroStore
+from .items import CHAINMAIL, ELVEN_BOW, EMBER_STAFF, IRON_SWORD, PLATE_ARMOR, ItemCatalog, create_default_catalog
 from .kits import HeroClass
 from .patterns import Aggressive, Balanced, Cautious, GameFacade
 from .world import Crypt, DragonLair, Forest, HauntedMansion, LocationRegistry, Merchant
@@ -28,13 +30,15 @@ class PersistentGameFacade(GameFacade):
         "cautious": (Cautious, "Осторожная", "Герой наносит и получает меньше урона."),
     }
 
-    def __init__(self, save_file):
+    def __init__(self, save_file=None, *, repository_factory: Callable[[ItemCatalog], HeroStore] | None = None):
         self.catalog = create_default_catalog()
         locations = LocationRegistry([
             Forest(self.catalog), Crypt(self.catalog),
             DragonLair(self.catalog), HauntedMansion(self.catalog),
         ])
-        self.heroes = HeroRepository(save_file, self.catalog)
+        self.heroes: HeroStore = (
+            repository_factory(self.catalog) if repository_factory else HeroRepository(save_file, self.catalog)
+        )
         super().__init__(locations, self.heroes)
         self.merchant = Merchant(self.catalog, [IRON_SWORD, ELVEN_BOW, EMBER_STAFF, CHAINMAIL, PLATE_ARMOR])
         self.expeditions = defaultdict(list)
